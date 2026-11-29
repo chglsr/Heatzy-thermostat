@@ -1,0 +1,12 @@
+{
+  "domain": "heatzy_dual_thermostat",
+  "name": "Heatzy Dual Thermostat",
+  "codeowners": ["@chglsr"],
+  "config_flow": true,
+  "documentation": "https://github.com/chglsr/Heatzy-thermostat",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/chglsr/Heatzy-thermostat/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}
