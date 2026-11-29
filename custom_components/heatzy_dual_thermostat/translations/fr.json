@@ -16,8 +16,8 @@
         }
       },
       "settings": {
-        "title": "Réglages & températures des préréglages",
-        "description": "Hystérésis, temporisations et plage basse/haute de chaque préréglage. Les durées sont en minutes (0 désactive le cycle minimum).",
+        "title": "Réglages & plages de température",
+        "description": "Hystérésis, temporisations et plages Confort/Éco. Les préréglages sont copiés de votre Heatzy : les préréglages de type confort utilisent la plage Confort, ceux de type éco/nuit utilisent la plage Éco. Les durées sont en minutes (0 désactive le cycle minimum).",
         "data": {
           "cold_tolerance": "Tolérance froide (°C)",
           "hot_tolerance": "Tolérance chaude (°C)",
@@ -29,20 +29,14 @@
           "min_temp": "Température mini des curseurs (°C)",
           "max_temp": "Température maxi des curseurs (°C)",
           "sensor_offset": "Offset de calibration de la sonde (°C)",
-          "comfort_low": "Confort — bas (°C)",
-          "comfort_high": "Confort — haut (°C)",
-          "sleep_low": "Nuit — bas (°C)",
-          "sleep_high": "Nuit — haut (°C)",
-          "away_low": "Absence — bas (°C)",
-          "away_high": "Absence — haut (°C)",
-          "eco_low": "Éco — bas (°C)",
-          "eco_high": "Éco — haut (°C)",
-          "anti_freeze_low": "Hors-gel — bas (°C)",
-          "anti_freeze_high": "Hors-gel — haut (°C)"
+          "comfort_low": "Confort (Jour) — bas (°C)",
+          "comfort_high": "Confort (Jour) — haut (°C)",
+          "eco_low": "Éco (Nuit) — bas (°C)",
+          "eco_high": "Éco (Nuit) — haut (°C)"
         }
       },
       "mapping": {
-        "title": "Correspondance des presets Heatzy",
+        "title": "Correspondance des ordres Heatzy",
         "description": "Associez chaque ordre interne au preset_mode réel de votre Heatzy. Les listes sont remplies automatiquement depuis l'entité choisie ; vous pouvez aussi saisir une valeur personnalisée.",
         "data": {
           "map_heat": "Ordre chauffe (Jour / Confort)",
@@ -66,8 +60,8 @@
   "options": {
     "step": {
       "init": {
-        "title": "Réglages & températures des préréglages",
-        "description": "Ajustez l'hystérésis, les temporisations et la plage basse/haute de chaque préréglage.",
+        "title": "Réglages & plages de température",
+        "description": "Ajustez l'hystérésis, les temporisations et les plages Confort/Éco.",
         "data": {
           "cold_tolerance": "Tolérance froide (°C)",
           "hot_tolerance": "Tolérance chaude (°C)",
@@ -79,20 +73,14 @@
           "min_temp": "Température mini des curseurs (°C)",
           "max_temp": "Température maxi des curseurs (°C)",
           "sensor_offset": "Offset de calibration de la sonde (°C)",
-          "comfort_low": "Confort — bas (°C)",
-          "comfort_high": "Confort — haut (°C)",
-          "sleep_low": "Nuit — bas (°C)",
-          "sleep_high": "Nuit — haut (°C)",
-          "away_low": "Absence — bas (°C)",
-          "away_high": "Absence — haut (°C)",
-          "eco_low": "Éco — bas (°C)",
-          "eco_high": "Éco — haut (°C)",
-          "anti_freeze_low": "Hors-gel — bas (°C)",
-          "anti_freeze_high": "Hors-gel — haut (°C)"
+          "comfort_low": "Confort (Jour) — bas (°C)",
+          "comfort_high": "Confort (Jour) — haut (°C)",
+          "eco_low": "Éco (Nuit) — bas (°C)",
+          "eco_high": "Éco (Nuit) — haut (°C)"
         }
       },
       "mapping": {
-        "title": "Correspondance des presets Heatzy",
+        "title": "Correspondance des ordres Heatzy",
         "description": "Associez chaque ordre interne au preset_mode réel de votre Heatzy.",
         "data": {
           "map_heat": "Ordre chauffe (Jour / Confort)",
@@ -113,24 +101,6 @@
         "frost": "Hors-gel",
         "off": "Arrêt",
         "eco": "Éco / Nuit"
-      }
-    }
-  },
-  "entity": {
-    "climate": {
-      "heatzy_dual_thermostat": {
-        "state_attributes": {
-          "preset_mode": {
-            "state": {
-              "comfort": "Confort",
-              "sleep": "Nuit",
-              "away": "Absence",
-              "eco": "Éco",
-              "anti_freeze": "Hors-gel",
-              "boost": "Boost"
-            }
-          }
-        }
       }
     }
   }

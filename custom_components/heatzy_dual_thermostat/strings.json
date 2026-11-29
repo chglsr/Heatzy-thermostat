@@ -16,8 +16,8 @@
         }
       },
       "settings": {
-        "title": "Settings & preset temperatures",
-        "description": "Hysteresis, timers and the low/high range of each preset. Durations are in minutes (0 disables the minimum cycle).",
+        "title": "Settings & temperature ranges",
+        "description": "Hysteresis, timers and the Comfort/Eco ranges. The presets are copied from your Heatzy; comfort-type presets use the Comfort range, eco/night-type presets use the Eco range. Durations are in minutes (0 disables the minimum cycle).",
         "data": {
           "cold_tolerance": "Cold tolerance (°C)",
           "hot_tolerance": "Hot tolerance (°C)",
@@ -29,20 +29,14 @@
           "min_temp": "Minimum slider temperature (°C)",
           "max_temp": "Maximum slider temperature (°C)",
           "sensor_offset": "Sensor calibration offset (°C)",
-          "comfort_low": "Comfort — low (°C)",
-          "comfort_high": "Comfort — high (°C)",
-          "sleep_low": "Sleep — low (°C)",
-          "sleep_high": "Sleep — high (°C)",
-          "away_low": "Away — low (°C)",
-          "away_high": "Away — high (°C)",
-          "eco_low": "Eco — low (°C)",
-          "eco_high": "Eco — high (°C)",
-          "anti_freeze_low": "Anti-freeze — low (°C)",
-          "anti_freeze_high": "Anti-freeze — high (°C)"
+          "comfort_low": "Comfort (Day) — low (°C)",
+          "comfort_high": "Comfort (Day) — high (°C)",
+          "eco_low": "Eco (Night) — low (°C)",
+          "eco_high": "Eco (Night) — high (°C)"
         }
       },
       "mapping": {
-        "title": "Heatzy preset mapping",
+        "title": "Heatzy order mapping",
         "description": "Map each internal order to the real preset_mode of your Heatzy. The dropdowns are filled from the selected entity; you can also type a custom value.",
         "data": {
           "map_heat": "Heating order (Day / Comfort)",
@@ -66,8 +60,8 @@
   "options": {
     "step": {
       "init": {
-        "title": "Settings & preset temperatures",
-        "description": "Adjust hysteresis, timers and the low/high range of each preset.",
+        "title": "Settings & temperature ranges",
+        "description": "Adjust hysteresis, timers and the Comfort/Eco ranges.",
         "data": {
           "cold_tolerance": "Cold tolerance (°C)",
           "hot_tolerance": "Hot tolerance (°C)",
@@ -79,20 +73,14 @@
           "min_temp": "Minimum slider temperature (°C)",
           "max_temp": "Maximum slider temperature (°C)",
           "sensor_offset": "Sensor calibration offset (°C)",
-          "comfort_low": "Comfort — low (°C)",
-          "comfort_high": "Comfort — high (°C)",
-          "sleep_low": "Sleep — low (°C)",
-          "sleep_high": "Sleep — high (°C)",
-          "away_low": "Away — low (°C)",
-          "away_high": "Away — high (°C)",
-          "eco_low": "Eco — low (°C)",
-          "eco_high": "Eco — high (°C)",
-          "anti_freeze_low": "Anti-freeze — low (°C)",
-          "anti_freeze_high": "Anti-freeze — high (°C)"
+          "comfort_low": "Comfort (Day) — low (°C)",
+          "comfort_high": "Comfort (Day) — high (°C)",
+          "eco_low": "Eco (Night) — low (°C)",
+          "eco_high": "Eco (Night) — high (°C)"
         }
       },
       "mapping": {
-        "title": "Heatzy preset mapping",
+        "title": "Heatzy order mapping",
         "description": "Map each internal order to the real preset_mode of your Heatzy.",
         "data": {
           "map_heat": "Heating order (Day / Comfort)",
@@ -113,24 +101,6 @@
         "frost": "Anti-freeze",
         "off": "Off",
         "eco": "Eco / Night"
-      }
-    }
-  },
-  "entity": {
-    "climate": {
-      "heatzy_dual_thermostat": {
-        "state_attributes": {
-          "preset_mode": {
-            "state": {
-              "comfort": "Comfort",
-              "sleep": "Sleep",
-              "away": "Away",
-              "eco": "Eco",
-              "anti_freeze": "Anti-freeze",
-              "boost": "Boost"
-            }
-          }
-        }
       }
     }
   }
