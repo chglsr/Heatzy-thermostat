@@ -16,6 +16,7 @@ from homeassistant.components.climate import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
+    ATTR_TEMPERATURE,
     STATE_ON,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
@@ -89,6 +90,7 @@ from .const import (
     ORDER_HEAT,
     ORDER_IDLE,
     ORDER_OFF,
+    ORDER_TO_ROLE,
     ROLE_BOOST,
     ROLE_COMFORT,
     ROLE_ECO,
@@ -152,7 +154,8 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
             model="Fil pilote double consigne",
         )
         self._attr_supported_features = (
-            ClimateEntityFeature.TARGET_TEMPERATURE_RANGE
+            ClimateEntityFeature.TARGET_TEMPERATURE
+            | ClimateEntityFeature.TARGET_TEMPERATURE_RANGE
             | ClimateEntityFeature.PRESET_MODE
             | ClimateEntityFeature.TURN_ON
             | ClimateEntityFeature.TURN_OFF
@@ -217,6 +220,8 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         self._role: str = ROLE_COMFORT
         self._target_low: float = self._comfort_range[0]
         self._target_high: float = self._comfort_range[1]
+        # Consigne unique du mode Chauffage (Heat).
+        self._target_heat: float = self._comfort_range[0]
 
         self._cur_temp_raw: float | None = None
         self._cur_humidity: float | None = None
@@ -278,7 +283,7 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
 
     @property
     def hvac_mode(self) -> HVACMode:
-        """Mode CVC courant (OFF ou AUTO)."""
+        """Mode CVC courant (OFF, AUTO ou HEAT)."""
         return self._hvac_mode
 
     @property
@@ -298,13 +303,24 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         return self._preset_mode or None
 
     @property
-    def target_temperature_low(self) -> float:
-        """Borne basse de consigne."""
+    def target_temperature(self) -> float | None:
+        """Consigne unique (utilisée uniquement en mode Chauffage)."""
+        if self._hvac_mode == HVACMode.HEAT:
+            return self._target_heat
+        return None
+
+    @property
+    def target_temperature_low(self) -> float | None:
+        """Borne basse de consigne (mode Auto)."""
+        if self._hvac_mode == HVACMode.HEAT:
+            return None
         return self._target_low
 
     @property
-    def target_temperature_high(self) -> float:
-        """Borne haute de consigne."""
+    def target_temperature_high(self) -> float | None:
+        """Borne haute de consigne (mode Auto)."""
+        if self._hvac_mode == HVACMode.HEAT:
+            return None
         return self._target_high
 
     @property
@@ -350,9 +366,13 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
 
         restored_temps = False
         if (last := await self.async_get_last_state()) is not None:
+            state_str = last.state
+            # Migration v1.0.x : l'ancien mode "heat_cool" devient "auto".
+            if state_str == HVACMode.HEAT_COOL:
+                state_str = HVACMode.AUTO
             try:
-                if last.state in (HVACMode.OFF, HVACMode.AUTO):
-                    self._hvac_mode = HVACMode(last.state)
+                if state_str in (HVACMode.OFF, HVACMode.AUTO, HVACMode.HEAT):
+                    self._hvac_mode = HVACMode(state_str)
             except ValueError:
                 pass
             preset = last.attributes.get("preset_mode")
@@ -368,6 +388,12 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
                     restored_temps = True
                 except (TypeError, ValueError):
                     restored_temps = False
+            single = last.attributes.get("temperature")
+            if single is not None:
+                try:
+                    self._target_heat = float(single)
+                except (TypeError, ValueError):
+                    pass
 
         # Préréglage valide ? (sinon on reprend un confort par défaut)
         if (
@@ -434,7 +460,7 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
     # Commandes utilisateur
     # ------------------------------------------------------------------ #
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        """Changer le mode CVC (OFF / AUTO)."""
+        """Changer le mode CVC (OFF / AUTO / HEAT)."""
         if hvac_mode not in HVAC_MODES:
             _LOGGER.warning("Mode CVC non supporté : %s", hvac_mode)
             return
@@ -457,6 +483,10 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
             _LOGGER.warning("Préréglage inconnu : %s", preset_mode)
             return
 
+        # Choisir un préréglage rallume le thermostat s'il était éteint.
+        if self._hvac_mode == HVACMode.OFF:
+            self._hvac_mode = HVACMode.AUTO
+
         role = classify_preset(preset_mode)
         if role == ROLE_BOOST:
             self._start_boost(preset_mode)
@@ -469,13 +499,16 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         await self._async_control(force=True)
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
-        """Modifier la plage de consigne (double curseur)."""
+        """Modifier la consigne (plage en Auto, consigne unique en Chauffage)."""
         low = kwargs.get(ATTR_TARGET_TEMP_LOW)
         high = kwargs.get(ATTR_TARGET_TEMP_HIGH)
+        single = kwargs.get(ATTR_TEMPERATURE)
         if low is not None:
             self._target_low = float(low)
         if high is not None:
             self._target_high = float(high)
+        if single is not None:
+            self._target_heat = float(single)
         # Un réglage manuel conserve le préréglage affiché.
         await self._async_control(force=True)
 
@@ -641,6 +674,8 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
             self._target_low, self._target_high = (FROST_LOW, FROST_HIGH)
         else:  # confort et boost
             self._target_low, self._target_high = self._comfort_range
+        # Consigne unique (mode Chauffage) = borne basse du rôle.
+        self._target_heat = self._target_low
 
     def _compute_order(self) -> str | None:
         """Détermine l'ordre fil pilote à appliquer (None = maintien)."""
@@ -660,8 +695,14 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         if not self._sensor_available:
             return ORDER_IDLE
 
-        # 5. Hors-gel : rôle hors-gel/absence ou consigne min au plancher.
-        if self._role == ROLE_FROST or self._target_low <= ANTI_FREEZE_THRESHOLD:
+        # Consignes effectives selon le mode (HEAT = consigne unique).
+        if self._hvac_mode == HVACMode.HEAT:
+            low = high = self._target_heat
+        else:
+            low, high = self._target_low, self._target_high
+
+        # 5. Hors-gel : rôle hors-gel/absence ou consigne basse au plancher.
+        if self._role == ROLE_FROST or low <= ANTI_FREEZE_THRESHOLD:
             return ORDER_FROST
 
         # 6. Absence confirmée -> Éco / Nuit.
@@ -673,15 +714,19 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
             return ORDER_IDLE
 
         # 7. Chauffe nécessaire -> Jour / Confort.
-        if temp < self._target_low - self._cold_tol:
+        if temp < low - self._cold_tol:
             return ORDER_HEAT
 
         # 8. Consigne haute atteinte -> Éco / Nuit (maintien).
-        if temp >= self._target_high + self._hot_tol:
+        if temp >= high + self._hot_tol:
             return ORDER_IDLE
 
-        # 9. Zone morte : on maintient l'ordre courant (anti-battement).
-        return None
+        # 9. Zone morte : on maintient l'ordre actif (anti-battement). Si aucun
+        #    ordre de chauffe/maintien n'est encore établi (ex. sortie de OFF),
+        #    on envoie Éco pour ne pas laisser le radiateur éteint.
+        if self._last_order in (ORDER_HEAT, ORDER_IDLE):
+            return None
+        return ORDER_IDLE
 
     async def _async_control(self, *, force: bool = False) -> None:
         """Calcule l'ordre voulu et l'applique au Heatzy."""
@@ -691,8 +736,23 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         self.async_write_ha_state()
 
     def _resolve_target(self, order: str) -> str:
-        """Résout l'ordre interne en preset Heatzy (ou extinction hvac)."""
-        return self._map.get(order, DEFAULT_MAP[order])
+        """Résout l'ordre interne en preset Heatzy (ou extinction hvac).
+
+        Si le preset configuré n'existe pas sur le Heatzy, on auto-corrige en
+        cherchant un preset du bon rôle parmi ceux réellement exposés.
+        """
+        target = self._map.get(order, DEFAULT_MAP[order])
+        if target == HEATZY_OFF_HVAC:
+            return target
+        presets = self.preset_modes
+        if target in presets:
+            return target
+        wanted_role = ORDER_TO_ROLE.get(order)
+        if wanted_role is not None:
+            for preset in presets:
+                if classify_preset(preset) == wanted_role:
+                    return preset
+        return target
 
     def _heatzy_matches(self, target: str) -> bool:
         """Indique si le Heatzy est déjà dans l'état cible."""
