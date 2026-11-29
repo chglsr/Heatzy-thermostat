@@ -1,0 +1,137 @@
+{
+  "title": "Heatzy Dual Thermostat",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Heatzy Dual Thermostat — entités",
+        "description": "Sélectionnez le radiateur Heatzy et les capteurs à lier. Les capteurs d'humidité, de présence et de fenêtre sont optionnels.",
+        "data": {
+          "name": "Nom du thermostat",
+          "heatzy_entity_id": "Radiateur Heatzy (entité climate)",
+          "temperature_sensor": "Capteur de température",
+          "humidity_sensor": "Capteur d'humidité (optionnel)",
+          "presence_heatzy": "Capteur de présence Heatzy (optionnel)",
+          "presence_external": "Capteur de présence externe (optionnel)",
+          "window_sensor": "Capteur d'ouverture fenêtre/porte (optionnel)"
+        }
+      },
+      "settings": {
+        "title": "Réglages & températures des préréglages",
+        "description": "Hystérésis, temporisations et plage basse/haute de chaque préréglage. Les durées sont en minutes (0 désactive le cycle minimum).",
+        "data": {
+          "cold_tolerance": "Tolérance froide (°C)",
+          "hot_tolerance": "Tolérance chaude (°C)",
+          "min_cycle_duration": "Temps mini entre commandes (min, 0 = désactivé)",
+          "absence_delay": "Délai avant absence (min)",
+          "sensor_timeout": "Délai de perte de sonde (min)",
+          "boost_duration": "Durée du Boost (min)",
+          "window_action": "Action si fenêtre ouverte",
+          "min_temp": "Température mini des curseurs (°C)",
+          "max_temp": "Température maxi des curseurs (°C)",
+          "sensor_offset": "Offset de calibration de la sonde (°C)",
+          "comfort_low": "Confort — bas (°C)",
+          "comfort_high": "Confort — haut (°C)",
+          "sleep_low": "Nuit — bas (°C)",
+          "sleep_high": "Nuit — haut (°C)",
+          "away_low": "Absence — bas (°C)",
+          "away_high": "Absence — haut (°C)",
+          "eco_low": "Éco — bas (°C)",
+          "eco_high": "Éco — haut (°C)",
+          "anti_freeze_low": "Hors-gel — bas (°C)",
+          "anti_freeze_high": "Hors-gel — haut (°C)"
+        }
+      },
+      "mapping": {
+        "title": "Correspondance des presets Heatzy",
+        "description": "Associez chaque ordre interne au preset_mode réel de votre Heatzy. Les listes sont remplies automatiquement depuis l'entité choisie ; vous pouvez aussi saisir une valeur personnalisée.",
+        "data": {
+          "map_heat": "Ordre chauffe (Jour / Confort)",
+          "map_idle": "Ordre maintien (Nuit / Éco)",
+          "map_frost": "Ordre hors-gel",
+          "map_boost": "Ordre Boost",
+          "map_off": "Ordre extinction"
+        }
+      }
+    },
+    "error": {
+      "loop": "Cette entité appartient à l'intégration Heatzy Dual Thermostat : la lier créerait une boucle.",
+      "same_entity": "Le capteur de température ne peut pas être le radiateur lui-même.",
+      "min_max": "La température maximale doit être supérieure à la température minimale."
+    },
+    "abort": {
+      "already_configured": "Ce radiateur Heatzy est déjà configuré.",
+      "reconfigure_successful": "Reconfiguration enregistrée."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Réglages & températures des préréglages",
+        "description": "Ajustez l'hystérésis, les temporisations et la plage basse/haute de chaque préréglage.",
+        "data": {
+          "cold_tolerance": "Tolérance froide (°C)",
+          "hot_tolerance": "Tolérance chaude (°C)",
+          "min_cycle_duration": "Temps mini entre commandes (min, 0 = désactivé)",
+          "absence_delay": "Délai avant absence (min)",
+          "sensor_timeout": "Délai de perte de sonde (min)",
+          "boost_duration": "Durée du Boost (min)",
+          "window_action": "Action si fenêtre ouverte",
+          "min_temp": "Température mini des curseurs (°C)",
+          "max_temp": "Température maxi des curseurs (°C)",
+          "sensor_offset": "Offset de calibration de la sonde (°C)",
+          "comfort_low": "Confort — bas (°C)",
+          "comfort_high": "Confort — haut (°C)",
+          "sleep_low": "Nuit — bas (°C)",
+          "sleep_high": "Nuit — haut (°C)",
+          "away_low": "Absence — bas (°C)",
+          "away_high": "Absence — haut (°C)",
+          "eco_low": "Éco — bas (°C)",
+          "eco_high": "Éco — haut (°C)",
+          "anti_freeze_low": "Hors-gel — bas (°C)",
+          "anti_freeze_high": "Hors-gel — haut (°C)"
+        }
+      },
+      "mapping": {
+        "title": "Correspondance des presets Heatzy",
+        "description": "Associez chaque ordre interne au preset_mode réel de votre Heatzy.",
+        "data": {
+          "map_heat": "Ordre chauffe (Jour / Confort)",
+          "map_idle": "Ordre maintien (Nuit / Éco)",
+          "map_frost": "Ordre hors-gel",
+          "map_boost": "Ordre Boost",
+          "map_off": "Ordre extinction"
+        }
+      }
+    },
+    "error": {
+      "min_max": "La température maximale doit être supérieure à la température minimale."
+    }
+  },
+  "selector": {
+    "window_action": {
+      "options": {
+        "frost": "Hors-gel",
+        "off": "Arrêt",
+        "eco": "Éco / Nuit"
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "heatzy_dual_thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "comfort": "Confort",
+              "sleep": "Nuit",
+              "away": "Absence",
+              "eco": "Éco",
+              "anti_freeze": "Hors-gel",
+              "boost": "Boost"
+            }
+          }
+        }
+      }
+    }
+  }
+}

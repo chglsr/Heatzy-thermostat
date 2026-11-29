@@ -1,0 +1,137 @@
+{
+  "title": "Heatzy Dual Thermostat",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Heatzy Dual Thermostat — entities",
+        "description": "Select the Heatzy radiator and the sensors to link. Humidity, presence and window sensors are optional.",
+        "data": {
+          "name": "Thermostat name",
+          "heatzy_entity_id": "Heatzy radiator (climate entity)",
+          "temperature_sensor": "Temperature sensor",
+          "humidity_sensor": "Humidity sensor (optional)",
+          "presence_heatzy": "Heatzy presence sensor (optional)",
+          "presence_external": "External presence sensor (optional)",
+          "window_sensor": "Window/door opening sensor (optional)"
+        }
+      },
+      "settings": {
+        "title": "Settings & preset temperatures",
+        "description": "Hysteresis, timers and the low/high range of each preset. Durations are in minutes (0 disables the minimum cycle).",
+        "data": {
+          "cold_tolerance": "Cold tolerance (°C)",
+          "hot_tolerance": "Hot tolerance (°C)",
+          "min_cycle_duration": "Minimum time between commands (min, 0 = off)",
+          "absence_delay": "Delay before absence (min)",
+          "sensor_timeout": "Sensor loss timeout (min)",
+          "boost_duration": "Boost duration (min)",
+          "window_action": "Action when window is open",
+          "min_temp": "Minimum slider temperature (°C)",
+          "max_temp": "Maximum slider temperature (°C)",
+          "sensor_offset": "Sensor calibration offset (°C)",
+          "comfort_low": "Comfort — low (°C)",
+          "comfort_high": "Comfort — high (°C)",
+          "sleep_low": "Sleep — low (°C)",
+          "sleep_high": "Sleep — high (°C)",
+          "away_low": "Away — low (°C)",
+          "away_high": "Away — high (°C)",
+          "eco_low": "Eco — low (°C)",
+          "eco_high": "Eco — high (°C)",
+          "anti_freeze_low": "Anti-freeze — low (°C)",
+          "anti_freeze_high": "Anti-freeze — high (°C)"
+        }
+      },
+      "mapping": {
+        "title": "Heatzy preset mapping",
+        "description": "Map each internal order to the real preset_mode of your Heatzy. The dropdowns are filled from the selected entity; you can also type a custom value.",
+        "data": {
+          "map_heat": "Heating order (Day / Comfort)",
+          "map_idle": "Maintain order (Night / Eco)",
+          "map_frost": "Anti-freeze order",
+          "map_boost": "Boost order",
+          "map_off": "Off order"
+        }
+      }
+    },
+    "error": {
+      "loop": "This entity belongs to the Heatzy Dual Thermostat integration: linking it would create a loop.",
+      "same_entity": "The temperature sensor cannot be the radiator itself.",
+      "min_max": "The maximum temperature must be greater than the minimum temperature."
+    },
+    "abort": {
+      "already_configured": "This Heatzy radiator is already configured.",
+      "reconfigure_successful": "Reconfiguration saved."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings & preset temperatures",
+        "description": "Adjust hysteresis, timers and the low/high range of each preset.",
+        "data": {
+          "cold_tolerance": "Cold tolerance (°C)",
+          "hot_tolerance": "Hot tolerance (°C)",
+          "min_cycle_duration": "Minimum time between commands (min, 0 = off)",
+          "absence_delay": "Delay before absence (min)",
+          "sensor_timeout": "Sensor loss timeout (min)",
+          "boost_duration": "Boost duration (min)",
+          "window_action": "Action when window is open",
+          "min_temp": "Minimum slider temperature (°C)",
+          "max_temp": "Maximum slider temperature (°C)",
+          "sensor_offset": "Sensor calibration offset (°C)",
+          "comfort_low": "Comfort — low (°C)",
+          "comfort_high": "Comfort — high (°C)",
+          "sleep_low": "Sleep — low (°C)",
+          "sleep_high": "Sleep — high (°C)",
+          "away_low": "Away — low (°C)",
+          "away_high": "Away — high (°C)",
+          "eco_low": "Eco — low (°C)",
+          "eco_high": "Eco — high (°C)",
+          "anti_freeze_low": "Anti-freeze — low (°C)",
+          "anti_freeze_high": "Anti-freeze — high (°C)"
+        }
+      },
+      "mapping": {
+        "title": "Heatzy preset mapping",
+        "description": "Map each internal order to the real preset_mode of your Heatzy.",
+        "data": {
+          "map_heat": "Heating order (Day / Comfort)",
+          "map_idle": "Maintain order (Night / Eco)",
+          "map_frost": "Anti-freeze order",
+          "map_boost": "Boost order",
+          "map_off": "Off order"
+        }
+      }
+    },
+    "error": {
+      "min_max": "The maximum temperature must be greater than the minimum temperature."
+    }
+  },
+  "selector": {
+    "window_action": {
+      "options": {
+        "frost": "Anti-freeze",
+        "off": "Off",
+        "eco": "Eco / Night"
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "heatzy_dual_thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "comfort": "Comfort",
+              "sleep": "Sleep",
+              "away": "Away",
+              "eco": "Eco",
+              "anti_freeze": "Anti-freeze",
+              "boost": "Boost"
+            }
+          }
+        }
+      }
+    }
+  }
+}
