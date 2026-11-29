@@ -111,6 +111,14 @@ ORDER_HEAT: Final = "heat"
 ORDER_IDLE: Final = "idle"
 ORDER_BOOST: Final = "boost"
 
+# Rôle Heatzy attendu pour chaque ordre (auto-correction du mapping).
+ORDER_TO_ROLE: Final = {
+    ORDER_HEAT: ROLE_COMFORT,
+    ORDER_IDLE: ROLE_ECO,
+    ORDER_FROST: ROLE_FROST,
+    ORDER_BOOST: ROLE_BOOST,
+}
+
 # Valeur spéciale de mapping : éteindre via hvac_mode OFF plutôt qu'un preset.
 HEATZY_OFF_HVAC: Final = "__hvac_off__"
 
@@ -189,5 +197,6 @@ DEFAULT_ECO_HIGH: Final = 19.0
 FROST_LOW: Final = 7.0
 FROST_HIGH: Final = 8.0
 
-# Modes CVC supportés par l'entité : OFF + AUTO (double curseur sans « clim »).
-HVAC_MODES: Final = [HVACMode.OFF, HVACMode.AUTO]
+# Modes CVC supportés par l'entité : OFF, AUTO (double curseur) et HEAT
+# (Chauffage simple à consigne unique). Aucun mode « clim ».
+HVAC_MODES: Final = [HVACMode.OFF, HVACMode.AUTO, HVACMode.HEAT]
