@@ -36,6 +36,10 @@ from .const import (
     CONF_ABSENCE_DELAY,
     CONF_BOOST_DURATION,
     CONF_COLD_TOLERANCE,
+    CONF_COMFORT_HIGH,
+    CONF_COMFORT_LOW,
+    CONF_ECO_HIGH,
+    CONF_ECO_LOW,
     CONF_HEATZY_ENTITY,
     CONF_HOT_TOLERANCE,
     CONF_HUMIDITY_SENSOR,
@@ -58,20 +62,26 @@ from .const import (
     DEFAULT_ABSENCE_DELAY,
     DEFAULT_BOOST_DURATION,
     DEFAULT_COLD_TOLERANCE,
+    DEFAULT_COMFORT_HIGH,
+    DEFAULT_COMFORT_LOW,
+    DEFAULT_ECO_HIGH,
+    DEFAULT_ECO_LOW,
+    DEFAULT_HEATZY_PRESETS,
     DEFAULT_HOT_TOLERANCE,
     DEFAULT_MAP_BOOST,
     DEFAULT_MAP_FROST,
     DEFAULT_MAP_HEAT,
     DEFAULT_MAP_IDLE,
     DEFAULT_MAP_OFF,
-    DEFAULT_MAX_TEMP,
     DEFAULT_MIN_CYCLE_DURATION,
     DEFAULT_MIN_TEMP,
-    DEFAULT_PRESET_TEMPS,
+    DEFAULT_MAX_TEMP,
     DEFAULT_SENSOR_OFFSET,
     DEFAULT_SENSOR_TIMEOUT,
     DEFAULT_WINDOW_ACTION,
     DOMAIN,
+    FROST_HIGH,
+    FROST_LOW,
     HEATZY_OFF_HVAC,
     HVAC_MODES,
     ORDER_BOOST,
@@ -79,17 +89,13 @@ from .const import (
     ORDER_HEAT,
     ORDER_IDLE,
     ORDER_OFF,
-    ORDER_TO_MAP_KEY,
-    PRESET_ANTI_FREEZE,
-    PRESET_AWAY,
-    PRESET_BOOST,
-    PRESET_COMFORT,
-    PRESETS,
+    ROLE_BOOST,
+    ROLE_COMFORT,
+    ROLE_ECO,
+    ROLE_FROST,
     TARGET_TEMP_STEP,
-    TEMP_PRESETS,
     WINDOW_ACTION_TO_ORDER,
-    preset_high_key,
-    preset_low_key,
+    classify_preset,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -126,7 +132,6 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = TARGET_TEMP_STEP
     _attr_hvac_modes = HVAC_MODES
-    _attr_preset_modes = PRESETS
     _attr_translation_key = "heatzy_dual_thermostat"
     # On gère explicitement TURN_ON / TURN_OFF : désactive l'ancien comportement.
     _enable_turn_on_off_backwards_compatibility = False
@@ -187,6 +192,16 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         self._max_temp_cfg: float = float(cfg.get(CONF_MAX_TEMP, DEFAULT_MAX_TEMP))
         self._offset: float = float(cfg.get(CONF_SENSOR_OFFSET, DEFAULT_SENSOR_OFFSET))
 
+        # --- Plages de température par rôle ---
+        self._comfort_range: tuple[float, float] = (
+            float(cfg.get(CONF_COMFORT_LOW, DEFAULT_COMFORT_LOW)),
+            float(cfg.get(CONF_COMFORT_HIGH, DEFAULT_COMFORT_HIGH)),
+        )
+        self._eco_range: tuple[float, float] = (
+            float(cfg.get(CONF_ECO_LOW, DEFAULT_ECO_LOW)),
+            float(cfg.get(CONF_ECO_HIGH, DEFAULT_ECO_HIGH)),
+        )
+
         # --- Mapping ordres -> presets Heatzy ---
         self._map: dict[str, str] = {
             ORDER_HEAT: cfg.get(CONF_MAP_HEAT, DEFAULT_MAP_HEAT),
@@ -196,21 +211,12 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
             ORDER_BOOST: cfg.get(CONF_MAP_BOOST, DEFAULT_MAP_BOOST),
         }
 
-        # --- Températures des préréglages ---
-        self._preset_temps: dict[str, tuple[float, float]] = {}
-        for preset in TEMP_PRESETS:
-            low = cfg.get(preset_low_key(preset), DEFAULT_PRESET_TEMPS[preset]["low"])
-            high = cfg.get(
-                preset_high_key(preset), DEFAULT_PRESET_TEMPS[preset]["high"]
-            )
-            self._preset_temps[preset] = (float(low), float(high))
-
         # --- État interne ---
         self._hvac_mode: HVACMode = HVACMode.OFF
-        self._preset_mode: str = PRESET_COMFORT
-        comfort_low, comfort_high = self._preset_temps[PRESET_COMFORT]
-        self._target_low: float = comfort_low
-        self._target_high: float = comfort_high
+        self._preset_mode: str = ""
+        self._role: str = ROLE_COMFORT
+        self._target_low: float = self._comfort_range[0]
+        self._target_high: float = self._comfort_range[1]
 
         self._cur_temp_raw: float | None = None
         self._cur_humidity: float | None = None
@@ -225,13 +231,35 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
 
         self._boost_active: bool = False
         self._boost_until: datetime | None = None
-        self._prev_preset_before_boost: str = PRESET_COMFORT
+        self._prev_preset_before_boost: str = ""
+        self._prev_role_before_boost: str = ROLE_COMFORT
 
         # Timers
         self._sensor_loss_unsub = None
         self._absence_unsub = None
         self._boost_unsub = None
         self._recheck_unsub = None
+
+    # ------------------------------------------------------------------ #
+    # Préréglages (copiés dynamiquement du Heatzy lié)
+    # ------------------------------------------------------------------ #
+    @property
+    def preset_modes(self) -> list[str]:
+        """Liste des préréglages, reprise de l'entité Heatzy liée."""
+        state = self.hass.states.get(self._heatzy_entity)
+        if state is not None:
+            modes = state.attributes.get("preset_modes")
+            if modes:
+                return [str(mode) for mode in modes]
+        return list(DEFAULT_HEATZY_PRESETS)
+
+    def _pick_default_preset(self) -> str:
+        """Choisit un préréglage de confort par défaut dans la liste du Heatzy."""
+        modes = self.preset_modes
+        for mode in modes:
+            if classify_preset(mode) == ROLE_COMFORT:
+                return mode
+        return modes[0] if modes else "comfort"
 
     # ------------------------------------------------------------------ #
     # Propriétés
@@ -250,7 +278,7 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
 
     @property
     def hvac_mode(self) -> HVACMode:
-        """Mode CVC courant."""
+        """Mode CVC courant (OFF ou AUTO)."""
         return self._hvac_mode
 
     @property
@@ -265,9 +293,9 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         return HVACAction.IDLE
 
     @property
-    def preset_mode(self) -> str:
-        """Préréglage courant."""
-        return self._preset_mode
+    def preset_mode(self) -> str | None:
+        """Préréglage courant (nom repris du Heatzy)."""
+        return self._preset_mode or None
 
     @property
     def target_temperature_low(self) -> float:
@@ -299,6 +327,7 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         )
         return {
             "heatzy_entity_id": self._heatzy_entity,
+            "role": self._role,
             "heatzy_order": self._last_order,
             "heatzy_target_preset": target,
             "heatzy_actual_preset": self._heatzy_actual,
@@ -319,29 +348,39 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         """Restaurer l'état et mettre en place les écoutes."""
         await super().async_added_to_hass()
 
-        # Restauration du dernier état connu.
+        restored_temps = False
         if (last := await self.async_get_last_state()) is not None:
             try:
-                if last.state in (HVACMode.OFF, HVACMode.HEAT_COOL):
+                if last.state in (HVACMode.OFF, HVACMode.AUTO):
                     self._hvac_mode = HVACMode(last.state)
             except ValueError:
                 pass
             preset = last.attributes.get("preset_mode")
-            if preset in PRESETS and preset != PRESET_BOOST:
-                self._preset_mode = preset
-                self._apply_preset_temps(preset)
+            if preset:
+                self._preset_mode = str(preset)
+                self._role = classify_preset(self._preset_mode)
             low = last.attributes.get("target_temp_low")
             high = last.attributes.get("target_temp_high")
-            if low is not None:
+            if low is not None and high is not None:
                 try:
                     self._target_low = float(low)
-                except (TypeError, ValueError):
-                    pass
-            if high is not None:
-                try:
                     self._target_high = float(high)
+                    restored_temps = True
                 except (TypeError, ValueError):
-                    pass
+                    restored_temps = False
+
+        # Préréglage valide ? (sinon on reprend un confort par défaut)
+        if (
+            not self._preset_mode
+            or self._preset_mode not in self.preset_modes
+            or self._role == ROLE_BOOST
+        ):
+            self._preset_mode = self._pick_default_preset()
+            self._role = classify_preset(self._preset_mode)
+            restored_temps = False
+
+        if not restored_temps:
+            self._apply_role_range(self._role)
 
         # Lecture des états initiaux.
         self._update_temp(self.hass.states.get(self._sensor_entity))
@@ -395,7 +434,7 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
     # Commandes utilisateur
     # ------------------------------------------------------------------ #
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        """Changer le mode CVC (OFF / HEAT_COOL)."""
+        """Changer le mode CVC (OFF / AUTO)."""
         if hvac_mode not in HVAC_MODES:
             _LOGGER.warning("Mode CVC non supporté : %s", hvac_mode)
             return
@@ -405,25 +444,27 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         await self._async_control(force=True)
 
     async def async_turn_on(self) -> None:
-        """Allumer (passe en HEAT_COOL)."""
-        await self.async_set_hvac_mode(HVACMode.HEAT_COOL)
+        """Allumer (passe en AUTO)."""
+        await self.async_set_hvac_mode(HVACMode.AUTO)
 
     async def async_turn_off(self) -> None:
         """Éteindre."""
         await self.async_set_hvac_mode(HVACMode.OFF)
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
-        """Changer de préréglage (met à jour les consignes basse/haute)."""
-        if preset_mode not in PRESETS:
+        """Changer de préréglage (repris du Heatzy ; met à jour les consignes)."""
+        if preset_mode not in self.preset_modes:
             _LOGGER.warning("Préréglage inconnu : %s", preset_mode)
             return
 
-        if preset_mode == PRESET_BOOST:
-            self._start_boost()
+        role = classify_preset(preset_mode)
+        if role == ROLE_BOOST:
+            self._start_boost(preset_mode)
         else:
             self._cancel_boost()
             self._preset_mode = preset_mode
-            self._apply_preset_temps(preset_mode)
+            self._role = role
+            self._apply_role_range(role)
 
         await self._async_control(force=True)
 
@@ -435,22 +476,24 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
             self._target_low = float(low)
         if high is not None:
             self._target_high = float(high)
-        # Un réglage manuel conserve le préréglage affiché (choix validé).
+        # Un réglage manuel conserve le préréglage affiché.
         await self._async_control(force=True)
 
     # ------------------------------------------------------------------ #
     # Gestion du Boost
     # ------------------------------------------------------------------ #
-    def _start_boost(self) -> None:
+    def _start_boost(self, preset_mode: str) -> None:
         """Démarrer le Boost (Confort forcé temporaire)."""
         self._cancel_boost()
-        if self._preset_mode != PRESET_BOOST:
+        if self._role != ROLE_BOOST:
             self._prev_preset_before_boost = self._preset_mode
-        self._boost_active = True
-        self._preset_mode = PRESET_BOOST
+            self._prev_role_before_boost = self._role
+        self._preset_mode = preset_mode
+        self._role = ROLE_BOOST
         if self._hvac_mode == HVACMode.OFF:
-            self._hvac_mode = HVACMode.HEAT_COOL
-        self._apply_preset_temps(PRESET_COMFORT)
+            self._hvac_mode = HVACMode.AUTO
+        self._apply_role_range(ROLE_COMFORT)
+        self._boost_active = True
         self._boost_until = dt_util.utcnow() + timedelta(seconds=self._boost_duration_s)
         self._boost_unsub = async_call_later(
             self.hass, self._boost_duration_s, self._async_boost_finished
@@ -461,8 +504,9 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         self._boost_unsub = None
         self._boost_active = False
         self._boost_until = None
-        self._preset_mode = self._prev_preset_before_boost or PRESET_COMFORT
-        self._apply_preset_temps(self._preset_mode)
+        self._preset_mode = self._prev_preset_before_boost or self._pick_default_preset()
+        self._role = self._prev_role_before_boost or classify_preset(self._preset_mode)
+        self._apply_role_range(self._role)
         await self._async_control(force=True)
 
     def _cancel_boost(self) -> None:
@@ -499,7 +543,6 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
 
         # Absence détectée : on applique la temporisation avant de basculer.
         if self._presence_effective is False:
-            # Déjà en absence effective.
             await self._async_control()
             return
         if self._absence_delay_s <= 0:
@@ -584,17 +627,20 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
                 continue
             available.append(state.state == STATE_ON)
         if not available:
-            # Aucun capteur exploitable : on désactive la logique de présence.
             return None
         return any(available)
 
     # ------------------------------------------------------------------ #
     # Logique de pilotage
     # ------------------------------------------------------------------ #
-    def _apply_preset_temps(self, preset: str) -> None:
-        """Applique la plage basse/haute d'un préréglage aux consignes."""
-        if preset in self._preset_temps:
-            self._target_low, self._target_high = self._preset_temps[preset]
+    def _apply_role_range(self, role: str) -> None:
+        """Applique la plage basse/haute associée au rôle courant."""
+        if role == ROLE_ECO:
+            self._target_low, self._target_high = self._eco_range
+        elif role == ROLE_FROST:
+            self._target_low, self._target_high = (FROST_LOW, FROST_HIGH)
+        else:  # confort et boost
+            self._target_low, self._target_high = self._comfort_range
 
     def _compute_order(self) -> str | None:
         """Détermine l'ordre fil pilote à appliquer (None = maintien)."""
@@ -614,11 +660,8 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         if not self._sensor_available:
             return ORDER_IDLE
 
-        # 5. Hors-gel : préréglage absence/hors-gel ou consigne min au plancher.
-        if (
-            self._preset_mode in (PRESET_AWAY, PRESET_ANTI_FREEZE)
-            or self._target_low <= ANTI_FREEZE_THRESHOLD
-        ):
+        # 5. Hors-gel : rôle hors-gel/absence ou consigne min au plancher.
+        if self._role == ROLE_FROST or self._target_low <= ANTI_FREEZE_THRESHOLD:
             return ORDER_FROST
 
         # 6. Absence confirmée -> Éco / Nuit.
