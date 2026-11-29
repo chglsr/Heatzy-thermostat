@@ -49,6 +49,12 @@ CONF_MAX_TEMP: Final = "max_temp"
 # Calibration de la sonde
 CONF_SENSOR_OFFSET: Final = "sensor_offset"
 
+# Plages de température par rôle (consigne basse / haute)
+CONF_COMFORT_LOW: Final = "comfort_low"
+CONF_COMFORT_HIGH: Final = "comfort_high"
+CONF_ECO_LOW: Final = "eco_low"
+CONF_ECO_HIGH: Final = "eco_high"
+
 # Mapping des ordres fil pilote vers les preset_modes réels du Heatzy
 CONF_MAP_HEAT: Final = "map_heat"  # chauffe -> Jour / Confort
 CONF_MAP_IDLE: Final = "map_idle"  # maintien -> Nuit / Éco
@@ -56,31 +62,45 @@ CONF_MAP_FROST: Final = "map_frost"  # hors-gel
 CONF_MAP_OFF: Final = "map_off"  # extinction
 CONF_MAP_BOOST: Final = "map_boost"  # boost
 
-# Suffixes des bornes basses/hautes des préréglages
-CONF_LOW_SUFFIX: Final = "_low"
-CONF_HIGH_SUFFIX: Final = "_high"
-
 # ---------------------------------------------------------------------------
-# Préréglages exposés par CETTE entité climate
+# Rôles internes (déduits du nom de préréglage Heatzy)
 # ---------------------------------------------------------------------------
-PRESET_COMFORT: Final = "comfort"
-PRESET_SLEEP: Final = "sleep"
-PRESET_AWAY: Final = "away"
-PRESET_ECO: Final = "eco"
-PRESET_ANTI_FREEZE: Final = "anti_freeze"
-PRESET_BOOST: Final = "boost"
+ROLE_COMFORT: Final = "comfort"  # Jour / Confort
+ROLE_ECO: Final = "eco"  # Nuit / Éco
+ROLE_FROST: Final = "frost"  # Hors-gel / Absence / Vacances
+ROLE_BOOST: Final = "boost"  # Boost temporaire
 
-# Préréglages disposant d'une plage de température configurable (low/high).
-TEMP_PRESETS: Final = [
-    PRESET_COMFORT,
-    PRESET_SLEEP,
-    PRESET_AWAY,
-    PRESET_ECO,
-    PRESET_ANTI_FREEZE,
+# Mots-clés de classification d'un preset Heatzy vers un rôle (ordre de test :
+# boost, puis hors-gel, puis éco, sinon confort).
+ROLE_KEYWORDS: Final[list[tuple[str, tuple[str, ...]]]] = [
+    (ROLE_BOOST, ("boost",)),
+    (
+        ROLE_FROST,
+        (
+            "vacation",
+            "vacances",
+            "away",
+            "absent",
+            "absence",
+            "frost",
+            "fro",
+            "hors",
+            "gel",
+            "anti",
+        ),
+    ),
+    (ROLE_ECO, ("eco", "éco", "night", "nuit", "sleep")),
 ]
 
-# Préréglages exposés à Home Assistant / HomeKit (le Boost est temporaire).
-PRESETS: Final = [*TEMP_PRESETS, PRESET_BOOST]
+
+def classify_preset(name: str) -> str:
+    """Déduit le rôle (Jour/Nuit/Hors-gel/Boost) d'un nom de preset Heatzy."""
+    lowered = name.lower()
+    for role, keywords in ROLE_KEYWORDS:
+        if any(keyword in lowered for keyword in keywords):
+            return role
+    return ROLE_COMFORT
+
 
 # ---------------------------------------------------------------------------
 # Ordres internes (machine à états) -> clé de mapping Heatzy
@@ -91,19 +111,11 @@ ORDER_HEAT: Final = "heat"
 ORDER_IDLE: Final = "idle"
 ORDER_BOOST: Final = "boost"
 
-ORDER_TO_MAP_KEY: Final = {
-    ORDER_OFF: CONF_MAP_OFF,
-    ORDER_FROST: CONF_MAP_FROST,
-    ORDER_HEAT: CONF_MAP_HEAT,
-    ORDER_IDLE: CONF_MAP_IDLE,
-    ORDER_BOOST: CONF_MAP_BOOST,
-}
-
 # Valeur spéciale de mapping : éteindre via hvac_mode OFF plutôt qu'un preset.
 HEATZY_OFF_HVAC: Final = "__hvac_off__"
 
 # Valeurs de preset Heatzy proposées par défaut (fallback si l'entité est
-# indisponible au moment de la configuration).
+# indisponible au moment de la configuration ou de l'exécution).
 DEFAULT_HEATZY_PRESETS: Final = [
     "comfort",
     "eco",
@@ -167,24 +179,15 @@ TARGET_TEMP_STEP: Final = 0.5
 MIN_TOLERANCE: Final = 0.1
 MAX_TOLERANCE: Final = 2.0
 
-# Températures par défaut (basse / haute) de chaque préréglage.
-DEFAULT_PRESET_TEMPS: Final[dict[str, dict[str, float]]] = {
-    PRESET_COMFORT: {"low": 19.0, "high": 21.0},
-    PRESET_SLEEP: {"low": 17.0, "high": 19.0},
-    PRESET_AWAY: {"low": 15.0, "high": 17.0},
-    PRESET_ECO: {"low": 17.0, "high": 19.0},
-    PRESET_ANTI_FREEZE: {"low": 7.0, "high": 8.0},
-}
+# Plages de température par défaut (basse / haute) par rôle.
+DEFAULT_COMFORT_LOW: Final = 19.0
+DEFAULT_COMFORT_HIGH: Final = 21.0
+DEFAULT_ECO_LOW: Final = 17.0
+DEFAULT_ECO_HIGH: Final = 19.0
 
-# Modes CVC supportés par l'entité.
-HVAC_MODES: Final = [HVACMode.OFF, HVACMode.HEAT_COOL]
+# Plage (fixe) appliquée au rôle Hors-gel (déclenche aussi le seuil anti-gel).
+FROST_LOW: Final = 7.0
+FROST_HIGH: Final = 8.0
 
-
-def preset_low_key(preset: str) -> str:
-    """Retourne la clé de configuration de la borne basse d'un préréglage."""
-    return f"{preset}{CONF_LOW_SUFFIX}"
-
-
-def preset_high_key(preset: str) -> str:
-    """Retourne la clé de configuration de la borne haute d'un préréglage."""
-    return f"{preset}{CONF_HIGH_SUFFIX}"
+# Modes CVC supportés par l'entité : OFF + AUTO (double curseur sans « clim »).
+HVAC_MODES: Final = [HVACMode.OFF, HVACMode.AUTO]

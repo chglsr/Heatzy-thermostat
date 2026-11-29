@@ -22,6 +22,10 @@ from .const import (
     CONF_ABSENCE_DELAY,
     CONF_BOOST_DURATION,
     CONF_COLD_TOLERANCE,
+    CONF_COMFORT_HIGH,
+    CONF_COMFORT_LOW,
+    CONF_ECO_HIGH,
+    CONF_ECO_LOW,
     CONF_HEATZY_ENTITY,
     CONF_HOT_TOLERANCE,
     CONF_HUMIDITY_SENSOR,
@@ -45,6 +49,10 @@ from .const import (
     DEFAULT_ABSENCE_DELAY,
     DEFAULT_BOOST_DURATION,
     DEFAULT_COLD_TOLERANCE,
+    DEFAULT_COMFORT_HIGH,
+    DEFAULT_COMFORT_LOW,
+    DEFAULT_ECO_HIGH,
+    DEFAULT_ECO_LOW,
     DEFAULT_HEATZY_PRESETS,
     DEFAULT_HOT_TOLERANCE,
     DEFAULT_MAP_BOOST,
@@ -56,7 +64,6 @@ from .const import (
     DEFAULT_MIN_CYCLE_DURATION,
     DEFAULT_MIN_TEMP,
     DEFAULT_NAME,
-    DEFAULT_PRESET_TEMPS,
     DEFAULT_SENSOR_OFFSET,
     DEFAULT_SENSOR_TIMEOUT,
     DEFAULT_WINDOW_ACTION,
@@ -65,10 +72,7 @@ from .const import (
     MAX_TOLERANCE,
     MIN_TOLERANCE,
     TARGET_TEMP_STEP,
-    TEMP_PRESETS,
     WINDOW_ACTIONS,
-    preset_high_key,
-    preset_low_key,
 )
 
 
@@ -161,29 +165,31 @@ def _entities_schema() -> vol.Schema:
 
 
 def _settings_schema() -> vol.Schema:
-    """Schéma de l'étape 2 : réglages et températures des préréglages."""
-    fields: dict[Any, Any] = {
-        vol.Required(CONF_COLD_TOLERANCE): _tolerance_number(),
-        vol.Required(CONF_HOT_TOLERANCE): _tolerance_number(),
-        vol.Required(CONF_MIN_CYCLE_DURATION): _minutes_number(0, 120),
-        vol.Required(CONF_ABSENCE_DELAY): _minutes_number(0, 240),
-        vol.Required(CONF_SENSOR_TIMEOUT): _minutes_number(1, 240),
-        vol.Required(CONF_BOOST_DURATION): _minutes_number(1, 240),
-        vol.Required(CONF_WINDOW_ACTION): selector.SelectSelector(
-            selector.SelectSelectorConfig(
-                options=list(WINDOW_ACTIONS),
-                translation_key="window_action",
-                mode=selector.SelectSelectorMode.DROPDOWN,
-            )
-        ),
-        vol.Required(CONF_MIN_TEMP): _temp_number(),
-        vol.Required(CONF_MAX_TEMP): _temp_number(),
-        vol.Required(CONF_SENSOR_OFFSET): _offset_number(),
-    }
-    for preset in TEMP_PRESETS:
-        fields[vol.Required(preset_low_key(preset))] = _temp_number()
-        fields[vol.Required(preset_high_key(preset))] = _temp_number()
-    return vol.Schema(fields)
+    """Schéma de l'étape 2 : réglages et plages de température (Confort/Éco)."""
+    return vol.Schema(
+        {
+            vol.Required(CONF_COLD_TOLERANCE): _tolerance_number(),
+            vol.Required(CONF_HOT_TOLERANCE): _tolerance_number(),
+            vol.Required(CONF_MIN_CYCLE_DURATION): _minutes_number(0, 120),
+            vol.Required(CONF_ABSENCE_DELAY): _minutes_number(0, 240),
+            vol.Required(CONF_SENSOR_TIMEOUT): _minutes_number(1, 240),
+            vol.Required(CONF_BOOST_DURATION): _minutes_number(1, 240),
+            vol.Required(CONF_WINDOW_ACTION): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(WINDOW_ACTIONS),
+                    translation_key="window_action",
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Required(CONF_MIN_TEMP): _temp_number(),
+            vol.Required(CONF_MAX_TEMP): _temp_number(),
+            vol.Required(CONF_SENSOR_OFFSET): _offset_number(),
+            vol.Required(CONF_COMFORT_LOW): _temp_number(),
+            vol.Required(CONF_COMFORT_HIGH): _temp_number(),
+            vol.Required(CONF_ECO_LOW): _temp_number(),
+            vol.Required(CONF_ECO_HIGH): _temp_number(),
+        }
+    )
 
 
 def _heatzy_preset_options(
@@ -210,9 +216,7 @@ def _heatzy_preset_options(
     return options
 
 
-def _mapping_schema(
-    hass: HomeAssistant, entity_id: str | None
-) -> vol.Schema:
+def _mapping_schema(hass: HomeAssistant, entity_id: str | None) -> vol.Schema:
     """Schéma de l'étape 3 : correspondance ordres fil pilote -> presets Heatzy."""
     preset_options = _heatzy_preset_options(hass, entity_id)
     off_options = _heatzy_preset_options(hass, entity_id, include_off=True)
@@ -241,7 +245,7 @@ def _mapping_schema(
 # Valeurs par défaut
 # ---------------------------------------------------------------------------
 def _settings_defaults() -> dict[str, Any]:
-    defaults: dict[str, Any] = {
+    return {
         CONF_COLD_TOLERANCE: DEFAULT_COLD_TOLERANCE,
         CONF_HOT_TOLERANCE: DEFAULT_HOT_TOLERANCE,
         CONF_MIN_CYCLE_DURATION: DEFAULT_MIN_CYCLE_DURATION,
@@ -252,11 +256,11 @@ def _settings_defaults() -> dict[str, Any]:
         CONF_MIN_TEMP: DEFAULT_MIN_TEMP,
         CONF_MAX_TEMP: DEFAULT_MAX_TEMP,
         CONF_SENSOR_OFFSET: DEFAULT_SENSOR_OFFSET,
+        CONF_COMFORT_LOW: DEFAULT_COMFORT_LOW,
+        CONF_COMFORT_HIGH: DEFAULT_COMFORT_HIGH,
+        CONF_ECO_LOW: DEFAULT_ECO_LOW,
+        CONF_ECO_HIGH: DEFAULT_ECO_HIGH,
     }
-    for preset, temps in DEFAULT_PRESET_TEMPS.items():
-        defaults[preset_low_key(preset)] = temps["low"]
-        defaults[preset_high_key(preset)] = temps["high"]
-    return defaults
 
 
 def _mapping_defaults() -> dict[str, Any]:
@@ -350,7 +354,7 @@ class HeatzyDualThermostatConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Deuxième étape : réglages et températures des préréglages."""
+        """Deuxième étape : réglages et plages de température."""
         errors: dict[str, str] = {}
 
         if user_input is not None:

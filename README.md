@@ -1,7 +1,9 @@
+<img src="brand/logo.svg" alt="Heatzy Dual Thermostat" width="120" align="right">
+
 # Heatzy Dual Thermostat
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
-![version](https://img.shields.io/badge/version-1.0.0-blue.svg)
+![version](https://img.shields.io/badge/version-1.0.1-blue.svg)
 
 Intégration personnalisée **Home Assistant** qui crée une entité `climate`
 **à double consigne** (plage basse / plage haute) pilotant un radiateur
@@ -16,11 +18,14 @@ Hors-gel, Arrêt) via ses `preset_mode`.
 
 ## ✨ Fonctionnalités
 
-- **Entité `climate` double consigne** : modes `OFF` et `HEAT_COOL` → double
-  curseur min/max dans Home Assistant et HomeKit.
+- **Entité `climate` double consigne** : modes `OFF` et `Auto` → double
+  curseur min/max dans Home Assistant et HomeKit (pas de climatisation : le
+  curseur haut sert de seuil d'arrêt de chauffe).
 - **Température + humidité** issues de capteurs externes.
-- **Préréglages** : `Confort`, `Nuit`, `Absence`, `Éco`, `Hors-gel` et
-  **`Boost`** (mettent automatiquement à jour les consignes basse/haute).
+- **Préréglages copiés automatiquement de votre Heatzy** : la liste affichée
+  reprend exactement les `preset_mode` de votre radiateur (Confort, Éco,
+  Absent, Vacances, Confort 1/2, Boost…). Chaque préréglage applique une plage
+  de température et la régulation reste **intelligente** (voir ci-dessous).
 - **Pilotage automatique du Heatzy** selon la plage de consigne :
   - température < consigne min − tolérance froide → **Jour / Confort** (chauffe)
   - température ≥ consigne max + tolérance chaude → **Nuit / Éco** (maintien)
@@ -83,8 +88,8 @@ Tout se fait par l'interface graphique (aucun YAML).
    - *Capteur de présence externe* (optionnel)
    - *Capteur d'ouverture fenêtre* (optionnel)
 4. **Étape 2 — Réglages** : tolérances froide/chaude, temporisations,
-   action fenêtre ouverte, bornes des curseurs, offset de sonde et
-   températures basse/haute de chaque préréglage.
+   action fenêtre ouverte, bornes des curseurs, offset de sonde et les
+   plages de température **Confort (Jour)** et **Éco (Nuit)**.
 5. **Étape 3 — Mapping Heatzy** : associez chaque ordre interne au
    `preset_mode` réel de votre Heatzy (les listes sont **pré-remplies** depuis
    l'entité choisie).
@@ -143,7 +148,7 @@ Adaptez-les si votre intégration Heatzy utilise d'autres libellés
 - **Ça « clignote »** : augmentez les **tolérances** et/ou le **temps mini
   entre commandes**.
 - **Double curseur absent dans HomeKit** : assurez-vous que le mode est bien
-  `HEAT_COOL` (Auto).
+  **`Auto`**.
 
 ---
 
