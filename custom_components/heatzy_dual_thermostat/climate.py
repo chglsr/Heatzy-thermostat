@@ -23,7 +23,9 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import (
     async_call_later,
@@ -85,6 +87,7 @@ from .const import (
     FROST_LOW,
     HEATZY_OFF_HVAC,
     HVAC_MODES,
+    ISSUE_HEATZY_UNAVAILABLE,
     ORDER_BOOST,
     ORDER_FROST,
     ORDER_HEAT,
@@ -95,6 +98,7 @@ from .const import (
     ROLE_COMFORT,
     ROLE_ECO,
     ROLE_FROST,
+    SIGNAL_THERMOSTAT_UPDATE,
     TARGET_TEMP_STEP,
     WINDOW_ACTION_TO_ORDER,
     classify_preset,
@@ -124,7 +128,8 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Configurer l'entité climate à partir de l'entrée de configuration."""
-    async_add_entities([HeatzyDualThermostat(hass, entry)])
+    thermostat = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities([thermostat])
 
 
 class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
@@ -368,6 +373,94 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         }
 
     # ------------------------------------------------------------------ #
+    # Accesseurs publics (pour les entités de diagnostic / Boost)
+    # ------------------------------------------------------------------ #
+    @property
+    def entry_id(self) -> str:
+        """Identifiant de l'entrée de configuration."""
+        return self._entry.entry_id
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Appareil partagé par toutes les entités de l'intégration."""
+        return self._attr_device_info
+
+    @property
+    def is_desynchronized(self) -> bool:
+        """Vrai si le Heatzy a été changé en dehors du thermostat."""
+        return self._desync
+
+    @property
+    def last_order(self) -> str | None:
+        """Dernier ordre fil pilote envoyé (off/frost/heat/idle/boost)."""
+        return self._last_order
+
+    @property
+    def heatzy_actual_preset(self) -> str | None:
+        """Preset réellement affiché par le Heatzy."""
+        return self._heatzy_actual
+
+    @property
+    def boost_active(self) -> bool:
+        """Vrai si un Boost est en cours."""
+        return self._boost_active
+
+    @property
+    def boost_duration_minutes(self) -> float:
+        """Durée du Boost configurée, en minutes."""
+        return round(self._boost_duration_s / 60)
+
+    def set_boost_duration_minutes(self, minutes: float) -> None:
+        """Modifier la durée du Boost (minutes)."""
+        self._boost_duration_s = float(minutes) * 60
+
+    async def async_start_boost(self) -> None:
+        """Démarrer le Boost (depuis le switch dédié)."""
+        preset = next(
+            (p for p in self.preset_modes if classify_preset(p) == ROLE_BOOST),
+            "boost",
+        )
+        self._start_boost(preset)
+        await self._async_control(force=True)
+
+    async def async_stop_boost(self) -> None:
+        """Arrêter le Boost et revenir au préréglage précédent."""
+        if not self._boost_active:
+            return
+        self._cancel_boost()
+        self._preset_mode = self._prev_preset_before_boost or self._pick_default_preset()
+        self._role = self._prev_role_before_boost or classify_preset(self._preset_mode)
+        self._apply_role_range(self._role)
+        await self._async_control(force=True)
+
+    @callback
+    def _async_write_state(self) -> None:
+        """Écrire l'état et prévenir les entités de diagnostic."""
+        self.async_write_ha_state()
+        async_dispatcher_send(
+            self.hass, f"{SIGNAL_THERMOSTAT_UPDATE}_{self._entry.entry_id}"
+        )
+
+    def _update_unavailable_issue(self, unavailable: bool) -> None:
+        """Crée ou supprime l'alerte Repair « Heatzy indisponible »."""
+        issue_id = f"{ISSUE_HEATZY_UNAVAILABLE}_{self._entry.entry_id}"
+        if unavailable:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_HEATZY_UNAVAILABLE,
+                translation_placeholders={
+                    "name": str(self._attr_name),
+                    "entity": self._heatzy_entity,
+                },
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+
+    # ------------------------------------------------------------------ #
     # Cycle de vie
     # ------------------------------------------------------------------ #
     async def async_added_to_hass(self) -> None:
@@ -571,7 +664,7 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
     async def _async_humidity_changed(self, event: Event) -> None:
         """Changement du capteur d'humidité."""
         self._update_humidity(event.data.get("new_state"))
-        self.async_write_ha_state()
+        self._async_write_state()
 
     async def _async_presence_changed(self, event: Event) -> None:
         """Changement d'un capteur de présence."""
@@ -616,7 +709,7 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         jour l'affichage (indicateur de chauffe, preset réel, désynchro).
         """
         self._update_heatzy(event.data.get("new_state"))
-        self.async_write_ha_state()
+        self._async_write_state()
 
     # ------------------------------------------------------------------ #
     # Mises à jour internes
@@ -649,13 +742,19 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         self._window_open = state is not None and state.state == STATE_ON
 
     def _update_heatzy(self, state: State | None) -> None:
-        """Met à jour l'état réel du Heatzy et l'indicateur de désynchro."""
-        if state is None:
+        """Met à jour l'état réel du Heatzy, la désynchro et l'alerte Repair."""
+        unavailable = state is None or state.state in (
+            STATE_UNAVAILABLE,
+            STATE_UNKNOWN,
+        )
+        if unavailable:
             self._heatzy_actual = None
         elif state.state == HVACMode.OFF:
             self._heatzy_actual = HVACMode.OFF
         else:
             self._heatzy_actual = state.attributes.get(ATTR_PRESET_MODE)
+
+        self._update_unavailable_issue(unavailable)
 
         if self._last_order is not None:
             target = self._resolve_target(self._last_order)
@@ -747,7 +846,7 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         order = self._compute_order()
         if order is not None:
             await self._async_apply_order(order, force=force)
-        self.async_write_ha_state()
+        self._async_write_state()
 
     def _resolve_target(self, order: str) -> str:
         """Résout l'ordre interne en preset Heatzy (ou extinction hvac).
