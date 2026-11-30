@@ -103,5 +103,59 @@
         "eco": "Eco / Night"
       }
     }
+  },
+  "entity": {
+    "binary_sensor": {
+      "heating": { "name": "Heating" },
+      "desynchronized": { "name": "Desynchronized" }
+    },
+    "sensor": {
+      "heatzy_order": { "name": "Pilot-wire order" },
+      "heatzy_actual_preset": { "name": "Heatzy actual preset" }
+    },
+    "switch": {
+      "boost": { "name": "Boost" }
+    },
+    "number": {
+      "boost_duration": { "name": "Boost duration" }
+    },
+    "climate": {
+      "heatzy_dual_thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "comfort": "Comfort",
+              "cft": "Comfort",
+              "eco": "Eco",
+              "away": "Away",
+              "absent": "Away",
+              "sleep": "Sleep",
+              "night": "Night",
+              "nuit": "Night",
+              "frost_protection": "Anti-freeze",
+              "frost": "Anti-freeze",
+              "fro": "Anti-freeze",
+              "anti_freeze": "Anti-freeze",
+              "hors_gel": "Anti-freeze",
+              "vacation": "Vacation",
+              "vacances": "Vacation",
+              "boost": "Boost",
+              "comfort_1": "Comfort 1",
+              "cft1": "Comfort 1",
+              "comfort_2": "Comfort 2",
+              "cft2": "Comfort 2",
+              "none": "None",
+              "stop": "Off"
+            }
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "heatzy_unavailable": {
+      "title": "Heatzy radiator unavailable",
+      "description": "The Heatzy radiator ({entity}) linked to the thermostat \"{name}\" is unavailable. The thermostat cannot control it. Check the Heatzy integration and the radiator's connection."
+    }
   }
 }

@@ -103,5 +103,59 @@
         "eco": "Éco / Nuit"
       }
     }
+  },
+  "entity": {
+    "binary_sensor": {
+      "heating": { "name": "Chauffe en cours" },
+      "desynchronized": { "name": "Désynchronisé" }
+    },
+    "sensor": {
+      "heatzy_order": { "name": "Ordre fil pilote" },
+      "heatzy_actual_preset": { "name": "Préréglage réel du Heatzy" }
+    },
+    "switch": {
+      "boost": { "name": "Boost" }
+    },
+    "number": {
+      "boost_duration": { "name": "Durée du Boost" }
+    },
+    "climate": {
+      "heatzy_dual_thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "comfort": "Confort",
+              "cft": "Confort",
+              "eco": "Éco",
+              "away": "Absent",
+              "absent": "Absent",
+              "sleep": "Nuit",
+              "night": "Nuit",
+              "nuit": "Nuit",
+              "frost_protection": "Hors-gel",
+              "frost": "Hors-gel",
+              "fro": "Hors-gel",
+              "anti_freeze": "Hors-gel",
+              "hors_gel": "Hors-gel",
+              "vacation": "Vacances",
+              "vacances": "Vacances",
+              "boost": "Boost",
+              "comfort_1": "Confort 1",
+              "cft1": "Confort 1",
+              "comfort_2": "Confort 2",
+              "cft2": "Confort 2",
+              "none": "Aucun",
+              "stop": "Arrêt"
+            }
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "heatzy_unavailable": {
+      "title": "Radiateur Heatzy indisponible",
+      "description": "Le radiateur Heatzy ({entity}) lié au thermostat « {name} » est indisponible. Le thermostat ne peut pas le piloter. Vérifiez l'intégration Heatzy et la connexion du radiateur."
+    }
   }
 }
