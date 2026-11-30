@@ -288,13 +288,23 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
 
     @property
     def hvac_action(self) -> HVACAction:
-        """Action CVC réelle, reflétant l'ordre envoyé au Heatzy."""
+        """Action CVC réelle, déduite de l'état RÉEL du Heatzy.
+
+        Ainsi un changement fait depuis une autre app se reflète sur la carte.
+        """
         if self._hvac_mode == HVACMode.OFF:
             return HVACAction.OFF
-        if self._last_order in (ORDER_HEAT, ORDER_BOOST):
-            return HVACAction.HEATING
-        if self._last_order == ORDER_OFF:
+        actual = self._heatzy_actual
+        if actual == HVACMode.OFF:
             return HVACAction.OFF
+        if actual is None:
+            # Heatzy indisponible : on se rabat sur le dernier ordre connu.
+            if self._last_order in (ORDER_HEAT, ORDER_BOOST):
+                return HVACAction.HEATING
+            return HVACAction.IDLE
+        # Le Heatzy est sur un preset : chauffe si c'est un ordre Jour/Boost.
+        if classify_preset(str(actual)) in (ROLE_COMFORT, ROLE_BOOST):
+            return HVACAction.HEATING
         return HVACAction.IDLE
 
     @property
@@ -600,7 +610,11 @@ class HeatzyDualThermostat(ClimateEntity, RestoreEntity):
         await self._async_control()
 
     async def _async_heatzy_changed(self, event: Event) -> None:
-        """Changement du radiateur Heatzy (retour d'information only)."""
+        """Changement du radiateur Heatzy : on reflète son état sur la carte.
+
+        On ne reprend PAS la main (pas de nouvelle commande) : on met juste à
+        jour l'affichage (indicateur de chauffe, preset réel, désynchro).
+        """
         self._update_heatzy(event.data.get("new_state"))
         self.async_write_ha_state()
 
