@@ -10,7 +10,17 @@ from homeassistant.components.climate import HVACMode
 # Identité de l'intégration
 # ---------------------------------------------------------------------------
 DOMAIN: Final = "heatzy_dual_thermostat"
-PLATFORMS: Final = ["climate"]
+PLATFORMS: Final = ["climate", "binary_sensor", "sensor", "switch", "number"]
+
+# Signal de mise à jour (le thermostat prévient ses entités de diagnostic).
+SIGNAL_THERMOSTAT_UPDATE: Final = DOMAIN + "_update"
+
+# Identifiant de problème (Repair) si le Heatzy devient indisponible.
+ISSUE_HEATZY_UNAVAILABLE: Final = "heatzy_unavailable"
+
+# Bornes de réglage de la durée du Boost (minutes).
+MIN_BOOST_DURATION: Final = 1
+MAX_BOOST_DURATION: Final = 240
 
 DEFAULT_NAME: Final = "Heatzy Dual Thermostat"
 

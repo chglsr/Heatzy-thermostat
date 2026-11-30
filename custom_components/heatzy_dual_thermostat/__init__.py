@@ -19,7 +19,14 @@ _LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Configurer une entrée Heatzy Dual Thermostat."""
+    # Import différé pour éviter tout cycle d'import au chargement du module.
+    from .climate import HeatzyDualThermostat
+
     hass.data.setdefault(DOMAIN, {})
+    # Le thermostat est créé ici et partagé : les entités de diagnostic, le
+    # Boost (switch) et la durée (number) le lisent via hass.data.
+    thermostat = HeatzyDualThermostat(hass, entry)
+    hass.data[DOMAIN][entry.entry_id] = thermostat
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -52,6 +59,4 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Entrée créée par une version plus récente : on ne sait pas la gérer.
         return False
 
-    # Aucune migration réelle à effectuer pour l'instant (version 1).
-    # Les futures montées de version viendront s'ajouter ici.
     return True
