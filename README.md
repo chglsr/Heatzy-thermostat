@@ -154,4 +154,4 @@ Adaptez-les si votre intégration Heatzy utilise d'autres libellés
 
 ## 📄 Licence
 
-Distribué sous licence MIT.
+Distribué sous licence **Apache 2.0** (voir le fichier [LICENSE](LICENSE)).
